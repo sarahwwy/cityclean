@@ -1,0 +1,26 @@
+# Java / Maven
+target/
+*.jar
+*.war
+*.log
+.mvn/timing.properties
+hs_err_pid*
+
+# Node / Frontend / uni-app
+node_modules/
+dist/
+dist-ssr/
+unpackage/
+*.local
+.vite/
+
+# IDE / OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Env & runtime data
+.env
+deploy/data/

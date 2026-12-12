@@ -1,0 +1,119 @@
+:root {
+  --cc-primary: #0f766e;
+  --cc-primary-hover: #0d5f59;
+  --cc-primary-soft: #f0fdfa;
+  --cc-ink: #0f172a;
+  --cc-ink-secondary: #475569;
+  --cc-muted: #64748b;
+  --cc-border: #e2e8f0;
+  --cc-bg: #f4f6f9;
+  --cc-surface: #ffffff;
+  --cc-sidebar-bg: #0f172a;
+  --cc-sidebar-text: #cbd5e1;
+  --cc-radius: 10px;
+  --cc-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --cc-shadow-md: 0 4px 16px rgba(15, 23, 42, 0.07);
+  --el-color-primary: #0f766e;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html, body, #app {
+  margin: 0;
+  padding: 0;
+  min-height: 100vh;
+  background: var(--cc-bg);
+  color: var(--cc-ink);
+  font-family: 'Inter', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.page-header h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--cc-ink);
+}
+
+.page-header p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--cc-muted);
+}
+
+.surface-card {
+  background: var(--cc-surface);
+  border: 1px solid var(--cc-border);
+  border-radius: var(--cc-radius);
+  box-shadow: var(--cc-shadow-sm);
+  padding: 20px;
+}
+
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.kpi-card {
+  background: var(--cc-surface);
+  border: 1px solid var(--cc-border);
+  border-radius: var(--cc-radius);
+  padding: 18px 20px;
+  box-shadow: var(--cc-shadow-sm);
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.kpi-card:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--cc-shadow-md);
+}
+
+.kpi-label {
+  font-size: 13px;
+  color: var(--cc-muted);
+  font-weight: 500;
+}
+
+.kpi-value {
+  margin-top: 8px;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--cc-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.kpi-sub {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--cc-ink-secondary);
+}
+
+.toolbar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.toolbar-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}

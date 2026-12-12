@@ -1,0 +1,42 @@
+{
+  "pages": [
+    {
+      "path": "pages/workbench/workbench",
+      "style": {
+        "navigationBarTitleText": "CityClean 员工工作台",
+        "navigationBarBackgroundColor": "#0F766E",
+        "navigationBarTextStyle": "white"
+      }
+    },
+    {
+      "path": "pages/login/login",
+      "style": {
+        "navigationBarTitleText": "员工登录",
+        "navigationBarBackgroundColor": "#0F766E",
+        "navigationBarTextStyle": "white"
+      }
+    },
+    {
+      "path": "pages/task-detail/task-detail",
+      "style": {
+        "navigationBarTitleText": "任务执行与打卡",
+        "navigationBarBackgroundColor": "#0F766E",
+        "navigationBarTextStyle": "white"
+      }
+    },
+    {
+      "path": "pages/attendance/attendance",
+      "style": {
+        "navigationBarTitleText": "个人考勤与工时",
+        "navigationBarBackgroundColor": "#0F766E",
+        "navigationBarTextStyle": "white"
+      }
+    }
+  ],
+  "globalStyle": {
+    "navigationBarTextStyle": "white",
+    "navigationBarTitleText": "CityClean",
+    "navigationBarBackgroundColor": "#0F766E",
+    "backgroundColor": "#F4F6F9"
+  }
+}
