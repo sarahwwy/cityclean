@@ -18,17 +18,17 @@
             <div />
             <el-button type="primary" size="small" @click="contractDialog = true">新建商业合同</el-button>
           </div>
-          <el-table :data="contracts" stripe>
-            <el-table-column prop="contractNo" label="合同编号" width="140" />
-            <el-table-column prop="contractName" label="合同名称" min-width="220" />
-            <el-table-column prop="customerName" label="企业客户" width="180" />
-            <el-table-column label="月费 / 总额" width="160">
+          <el-table :data="contracts" stripe size="small">
+            <el-table-column prop="contractNo" label="合同编号" width="128" />
+            <el-table-column prop="contractName" label="合同名称" min-width="190" show-overflow-tooltip />
+            <el-table-column prop="customerName" label="企业客户" width="160" show-overflow-tooltip />
+            <el-table-column label="月费 / 总额" width="165">
               <template #default="{ row }">¥{{ row.monthlyAmount }}/月 · 总 ¥{{ row.totalAmount }}</template>
             </el-table-column>
-            <el-table-column label="合同周期" width="200">
+            <el-table-column label="合同周期" width="180">
               <template #default="{ row }">{{ row.startDate }} ~ {{ row.endDate }}</template>
             </el-table-column>
-            <el-table-column prop="headcount" label="编制人数" width="90" />
+            <el-table-column prop="headcount" label="编制" width="68" />
           </el-table>
         </el-tab-pane>
 

@@ -23,39 +23,39 @@
             </div>
           </div>
 
-          <el-table :data="orders" stripe>
-            <el-table-column prop="orderNo" label="订单号" width="165" />
-            <el-table-column label="客户 / 地址" min-width="210">
+          <el-table :data="orders" stripe size="small">
+            <el-table-column prop="orderNo" label="订单号" width="148" />
+            <el-table-column label="客户 / 地址" min-width="170" show-overflow-tooltip>
               <template #default="{ row }">
                 <div style="font-weight: 600">{{ row.customerName }} ({{ row.customerPhone }})</div>
                 <div style="font-size: 12px; color: #64748b">{{ row.address }}</div>
               </template>
             </el-table-column>
-            <el-table-column prop="serviceName" label="服务项目" width="165" />
-            <el-table-column label="预约时间" width="170">
+            <el-table-column prop="serviceName" label="服务项目" width="145" show-overflow-tooltip />
+            <el-table-column label="预约时间" width="128">
               <template #default="{ row }">
-                {{ row.scheduledDate }}<br />
-                <span style="font-size: 12px; color: #64748b">{{ row.startTime }} - {{ row.endTime }}</span>
+                <div>{{ row.scheduledDate }}</div>
+                <div style="font-size: 12px; color: #64748b">{{ String(row.startTime).slice(0, 5) }}-{{ String(row.endTime).slice(0, 5) }}</div>
               </template>
             </el-table-column>
-            <el-table-column label="应付 / 实收" width="130">
+            <el-table-column label="应付 / 实收" width="108">
               <template #default="{ row }">
                 <div>¥{{ row.payableAmount }}</div>
-                <div style="font-size: 12px; color: #0f766e">已收 ¥{{ row.paidAmount }}</div>
+                <div style="font-size: 12px; color: #0f766e">收 ¥{{ row.paidAmount }}</div>
               </template>
             </el-table-column>
-            <el-table-column label="订单状态" width="115">
+            <el-table-column label="状态" width="90">
               <template #default="{ row }">
-                <el-tag :type="tagType(row.orderStatus)">{{ row.orderStatusLabel }}</el-tag>
+                <el-tag size="small" :type="tagType(row.orderStatus)">{{ row.orderStatusLabel }}</el-tag>
               </template>
             </el-table-column>
-            <el-table-column label="流转操作" width="290" fixed="right">
+            <el-table-column label="流转操作" width="175">
               <template #default="{ row }">
-                <el-button v-if="row.orderStatus === 'PENDING_CONFIRM'" size="small" type="primary" @click="doConfirm(row)">确认预约</el-button>
+                <el-button v-if="row.orderStatus === 'PENDING_CONFIRM'" size="small" type="primary" @click="doConfirm(row)">确认</el-button>
                 <el-button v-if="row.orderStatus === 'PENDING_QUOTE'" size="small" type="primary" @click="openQuote(row)">报价</el-button>
-                <el-button v-if="row.orderStatus === 'PENDING_PAYMENT'" size="small" type="success" @click="openPayment(row)">登记收款</el-button>
-                <el-button v-if="row.orderStatus === 'PENDING_DISPATCH' || row.orderStatus === 'DISPATCHED'" size="small" type="warning" @click="openDispatch(row)">多人派单</el-button>
-                <el-button v-if="row.orderStatus === 'COMPLETED'" size="small" type="success" @click="openSettle(row)">算薪结算</el-button>
+                <el-button v-if="row.orderStatus === 'PENDING_PAYMENT'" size="small" type="success" @click="openPayment(row)">收款</el-button>
+                <el-button v-if="row.orderStatus === 'PENDING_DISPATCH' || row.orderStatus === 'DISPATCHED'" size="small" type="warning" @click="openDispatch(row)">派单</el-button>
+                <el-button v-if="row.orderStatus === 'COMPLETED'" size="small" type="success" @click="openSettle(row)">结算</el-button>
                 <el-button size="small" plain @click="openDetail(row.id)">详情</el-button>
               </template>
             </el-table-column>

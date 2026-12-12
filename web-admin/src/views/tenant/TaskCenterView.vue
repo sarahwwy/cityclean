@@ -26,28 +26,28 @@
         </div>
       </div>
 
-      <el-table :data="tasks" stripe>
-        <el-table-column prop="taskNo" label="任务编号" width="160" />
-        <el-table-column label="来源" width="115">
+      <el-table :data="tasks" stripe size="small">
+        <el-table-column prop="taskNo" label="任务编号" width="142" />
+        <el-table-column label="来源" width="88">
           <template #default="{ row }">
             <el-tag size="small" :type="row.sourceType === 'HOME_ORDER' ? 'success' : row.sourceType === 'COMMERCIAL_PLAN' ? 'primary' : 'danger'">
               {{ sourceLabel(row.sourceType) }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="任务标题与地址" min-width="230">
+        <el-table-column label="任务标题与地址" min-width="175" show-overflow-tooltip>
           <template #default="{ row }">
             <div style="font-weight: 600">{{ row.title }}</div>
             <div style="font-size: 12px; color: #64748b">{{ row.address }}</div>
           </template>
         </el-table-column>
-        <el-table-column label="排班时段" width="165">
+        <el-table-column label="时段" width="112">
           <template #default="{ row }">
-            {{ row.scheduledDate }}<br />
-            <span style="font-size: 12px; color: #64748b">{{ row.startTime }} - {{ row.endTime }}</span>
+            <div>{{ row.scheduledDate }}</div>
+            <div style="font-size: 12px; color: #64748b">{{ String(row.startTime).slice(0, 5) }}-{{ String(row.endTime).slice(0, 5) }}</div>
           </template>
         </el-table-column>
-        <el-table-column label="协作分工" min-width="170">
+        <el-table-column label="协作分工" min-width="145">
           <template #default="{ row }">
             <div v-for="a in row.assignments" :key="a.id" style="font-size: 12px; margin-bottom: 2px">
               <strong>{{ a.employeeName }}</strong>
@@ -57,22 +57,22 @@
             <span v-if="!row.assignments?.length" style="color: #f59e0b; font-size: 12px">未指派</span>
           </template>
         </el-table-column>
-        <el-table-column label="清单进度" width="120">
+        <el-table-column label="清单" width="95">
           <template #default="{ row }">
-            <el-progress :percentage="row.progressPercent || 0" :stroke-width="8" />
+            <el-progress :percentage="row.progressPercent || 0" :stroke-width="7" />
           </template>
         </el-table-column>
-        <el-table-column label="状态" width="100">
+        <el-table-column label="状态" width="82">
           <template #default="{ row }">
-            <el-tag :type="row.taskStatus === 'COMPLETED' ? 'success' : row.taskStatus === 'SUBMITTED' ? 'warning' : 'primary'">
+            <el-tag size="small" :type="row.taskStatus === 'COMPLETED' ? 'success' : row.taskStatus === 'SUBMITTED' ? 'warning' : 'primary'">
               {{ statusLabel(row.taskStatus) }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="230" fixed="right">
+        <el-table-column label="操作" width="160">
           <template #default="{ row }">
-            <el-button size="small" plain @click="openAssign(row)">派单/调人</el-button>
-            <el-button v-if="row.taskStatus === 'SUBMITTED'" size="small" type="success" @click="reviewTask(row.id, true)">验收通过</el-button>
+            <el-button size="small" plain @click="openAssign(row)">派单</el-button>
+            <el-button v-if="row.taskStatus === 'SUBMITTED'" size="small" type="success" @click="reviewTask(row.id, true)">验收</el-button>
             <el-button size="small" link type="primary" @click="openDetail(row.id)">详情</el-button>
           </template>
         </el-table-column>
