@@ -112,14 +112,52 @@ public class PlatformTenantService implements TenantFeatureLookup {
             row.put("geofenceRadiusMeters", t.getGeofenceRadiusMeters());
             row.put("status", t.getStatus());
             row.put("createdAt", t.getCreatedAt());
+            int baseEmp = pkg != null && pkg.getMaxEmployees() != null ? pkg.getMaxEmployees() : 0;
+            int baseStorage = pkg != null && pkg.getMaxStorageMb() != null ? pkg.getMaxStorageMb() : 0;
+            int extraEmp = sub != null && sub.getExtraEmployees() != null ? sub.getExtraEmployees() : 0;
+            int extraStorage = sub != null && sub.getExtraStorageMb() != null ? sub.getExtraStorageMb() : 0;
             row.put("packageCode", pkg != null ? pkg.getPackageCode() : null);
             row.put("packageName", pkg != null ? pkg.getPackageName() : null);
-            row.put("maxEmployees", pkg != null ? pkg.getMaxEmployees() : 0);
+            row.put("maxEmployees", Math.max(0, baseEmp + extraEmp));
+            row.put("extraEmployees", extraEmp);
+            row.put("maxStorageMb", Math.max(0, baseStorage + extraStorage));
+            row.put("extraStorageMb", extraStorage);
             row.put("subscriptionEndDate", sub != null ? sub.getEndDate() : null);
             result.add(row);
         }
         return result;
     }
+
+    public QuotaLimits getEffectiveQuota(Long tenantId) {
+        TenantSubscription sub = getActiveSubscription(tenantId);
+        if (sub == null) {
+            return new QuotaLimits("NONE", "未订阅", 0, 0, 0, 0, null);
+        }
+        TenantPackage pkg = packageMapper.selectById(sub.getPackageId());
+        int baseEmp = pkg != null && pkg.getMaxEmployees() != null ? pkg.getMaxEmployees() : 20;
+        int baseStorage = pkg != null && pkg.getMaxStorageMb() != null ? pkg.getMaxStorageMb() : 2048;
+        int extraEmp = sub.getExtraEmployees() != null ? sub.getExtraEmployees() : 0;
+        int extraStorage = sub.getExtraStorageMb() != null ? sub.getExtraStorageMb() : 0;
+        return new QuotaLimits(
+                pkg != null ? pkg.getPackageCode() : "BASIC",
+                pkg != null ? pkg.getPackageName() : "基础版",
+                Math.max(0, baseEmp + extraEmp),
+                Math.max(0, baseStorage + extraStorage),
+                extraEmp,
+                extraStorage,
+                sub.getEndDate()
+        );
+    }
+
+    public record QuotaLimits(
+            String packageCode,
+            String packageName,
+            int maxEmployees,
+            int maxStorageMb,
+            int extraEmployees,
+            int extraStorageMb,
+            LocalDate endDate
+    ) {}
 
     public List<Tenant> listActiveTenants() {
         return tenantMapper.selectList(new LambdaQueryWrapper<Tenant>().eq(Tenant::getStatus, "ACTIVE"));
@@ -153,6 +191,8 @@ public class PlatformTenantService implements TenantFeatureLookup {
         sub.setPackageId(pkg.getId());
         sub.setStartDate(LocalDate.now());
         sub.setEndDate(LocalDate.now().plusMonths(Math.max(1, durationMonths)));
+        sub.setExtraEmployees(0);
+        sub.setExtraStorageMb(0);
         sub.setStatus("ACTIVE");
         subscriptionMapper.insert(sub);
 
@@ -174,6 +214,8 @@ public class PlatformTenantService implements TenantFeatureLookup {
         Tenant t = getById(tenantId);
         TenantPackage pkg = getPackageByCode(packageCode);
         TenantSubscription current = getActiveSubscription(tenantId);
+        int carryExtraEmp = current != null && current.getExtraEmployees() != null ? current.getExtraEmployees() : 0;
+        int carryExtraStorage = current != null && current.getExtraStorageMb() != null ? current.getExtraStorageMb() : 0;
         if (current != null) {
             current.setStatus("CANCELLED");
             subscriptionMapper.updateById(current);
@@ -183,15 +225,30 @@ public class PlatformTenantService implements TenantFeatureLookup {
         sub.setPackageId(pkg.getId());
         sub.setStartDate(LocalDate.now());
         sub.setEndDate(LocalDate.now().plusMonths(Math.max(1, extendMonths)));
+        sub.setExtraEmployees(carryExtraEmp);
+        sub.setExtraStorageMb(carryExtraStorage);
         sub.setStatus("ACTIVE");
         subscriptionMapper.insert(sub);
 
-        // Sync business mode when upgrading to commercial-capable package
         if ("PRO".equals(pkg.getPackageCode()) || "ENTERPRISE".equals(pkg.getPackageCode())) {
             t.setBusinessMode("BOTH");
             tenantMapper.updateById(t);
         }
         auditLogService.record("PLATFORM", "CHANGE_PACKAGE", "TENANT", tenantId,
                 "切换套餐为 " + pkg.getPackageName() + "，有效期 " + extendMonths + " 个月");
+    }
+
+    @Transactional
+    public void updateQuotaAddon(Long tenantId, Integer extraEmployees, Integer extraStorageMb) {
+        getById(tenantId);
+        TenantSubscription sub = getActiveSubscription(tenantId);
+        if (sub == null) {
+            throw new BizException(ErrorCode.NOT_FOUND, "该租户当前无有效订阅记录");
+        }
+        if (extraEmployees != null) sub.setExtraEmployees(extraEmployees);
+        if (extraStorageMb != null) sub.setExtraStorageMb(extraStorageMb);
+        subscriptionMapper.updateById(sub);
+        auditLogService.record("PLATFORM", "UPDATE_QUOTA_ADDON", "TENANT", tenantId,
+                "调整配额增额：员工席位 " + sub.getExtraEmployees() + "，存储空间 " + sub.getExtraStorageMb() + " MB");
     }
 }

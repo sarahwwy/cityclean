@@ -1,0 +1,38 @@
+groups:
+  - name: cityclean-saas-alerts
+    rules:
+      - alert: CityCleanBackendDown
+        expr: up{job="cityclean-backend"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "CityClean 后端服务宕机"
+          description: "Spring Boot /actuator/prometheus 已连续 1 分钟不可达，请立即检查实例与数据库状态。"
+
+      - alert: CityCleanHighJvmHeapUsage
+        expr: (jvm_memory_used_bytes{area="heap"} / jvm_memory_max_bytes{area="heap"}) > 0.85
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: "CityClean JVM 堆内存使用率超过 85%"
+          description: "当前堆内存持续偏高，建议排查大对象或调整 -Xmx 配置。"
+
+      - alert: CityCleanHighHttp5xxRate
+        expr: sum(rate(http_server_requests_seconds_count{status=~"5.."}[5m])) > 0.5
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "CityClean API 5xx 错误率飙升"
+          description: "最近 5 分钟内后端出现持续 5xx 错误，请立即查看应用日志。"
+
+      - alert: CityCleanQuotaRejectionSpike
+        expr: increase(cityclean_quota_rejections_total[1h]) >= 5
+        for: 1m
+        labels:
+          severity: info
+        annotations:
+          summary: "租户配额触发硬拦截（商业升单线索）"
+          description: "过去 1 小时内有租户多次触发员工或存储配额拦截，客户成功团队可跟进升级套餐。"

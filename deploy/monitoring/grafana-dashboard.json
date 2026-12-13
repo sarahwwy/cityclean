@@ -1,0 +1,66 @@
+{
+  "title": "CityClean SaaS Observability Dashboard",
+  "uid": "cityclean-saas-overview",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Active SaaS Tenants",
+      "gridPos": { "h": 5, "w": 6, "x": 0, "y": 0 },
+      "targets": [{ "expr": "cityclean_tenants_active", "legendFormat": "Tenants" }]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Employee Quota Rejections",
+      "gridPos": { "h": 5, "w": 6, "x": 6, "y": 0 },
+      "targets": [{ "expr": "cityclean_quota_rejections_total{type=\"employee\"}", "legendFormat": "Employee Blocks" }]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Storage Quota Rejections",
+      "gridPos": { "h": 5, "w": 6, "x": 12, "y": 0 },
+      "targets": [{ "expr": "cityclean_quota_rejections_total{type=\"storage\"}", "legendFormat": "Storage Blocks" }]
+    },
+    {
+      "id": 4,
+      "type": "gauge",
+      "title": "JVM Heap Usage Ratio",
+      "gridPos": { "h": 5, "w": 6, "x": 18, "y": 0 },
+      "targets": [
+        {
+          "expr": "sum(jvm_memory_used_bytes{area=\"heap\"}) / sum(jvm_memory_max_bytes{area=\"heap\"})",
+          "legendFormat": "Heap %"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "HTTP Request Rate (req/s)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 5 },
+      "targets": [
+        {
+          "expr": "sum by (status) (rate(http_server_requests_seconds_count[1m]))",
+          "legendFormat": "HTTP {{status}}"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "HTTP P95 Latency (s)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 5 },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket[5m])))",
+          "legendFormat": "P95"
+        }
+      ]
+    }
+  ]
+}

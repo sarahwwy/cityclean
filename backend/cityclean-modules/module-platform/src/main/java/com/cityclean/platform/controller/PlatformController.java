@@ -50,6 +50,12 @@ public class PlatformController {
         return Result.ok();
     }
 
+    @PostMapping("/tenants/{id}/quota-addon")
+    public Result<Void> updateQuotaAddon(@PathVariable Long id, @RequestBody QuotaAddonReq req) {
+        platformTenantService.updateQuotaAddon(id, req.getExtraEmployees(), req.getExtraStorageMb());
+        return Result.ok();
+    }
+
     @Data
     public static class StatusReq {
         private String status;
@@ -59,5 +65,11 @@ public class PlatformController {
     public static class PackageChangeReq {
         private String packageCode;
         private Integer months;
+    }
+
+    @Data
+    public static class QuotaAddonReq {
+        private Integer extraEmployees;
+        private Integer extraStorageMb;
     }
 }

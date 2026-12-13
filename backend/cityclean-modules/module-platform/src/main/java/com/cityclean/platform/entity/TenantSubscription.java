@@ -15,5 +15,7 @@ public class TenantSubscription extends BaseEntity {
     private Long packageId;
     private LocalDate startDate;
     private LocalDate endDate;
+    private Integer extraEmployees;
+    private Integer extraStorageMb;
     private String status;
 }

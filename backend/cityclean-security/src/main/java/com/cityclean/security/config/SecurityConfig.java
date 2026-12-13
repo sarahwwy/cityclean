@@ -50,6 +50,8 @@ public class SecurityConfig {
                                 "/api/v1/mp/auth/**",
                                 "/api/v1/files/content/**",
                                 "/actuator/health",
+                                "/actuator/info",
+                                "/actuator/prometheus",
                                 "/swagger-ui/**",
                                 "/v3/api-docs/**"
                         ).permitAll()

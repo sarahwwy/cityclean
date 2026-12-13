@@ -7,9 +7,11 @@ import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.actuate.observability.AutoConfigureObservability;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -23,6 +25,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@AutoConfigureObservability
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class CityCleanIntegrationTest {
 
@@ -136,7 +139,7 @@ class CityCleanIntegrationTest {
         assertThat(wangEmpId).isPositive();
 
         // Create Order on tomorrow 10:00-12:00
-        LocalDate testDate = LocalDate.now().plusDays(5);
+        LocalDate testDate = LocalDate.now().plusDays(120 + (System.currentTimeMillis() % 400));
         MvcResult orderRes = mockMvc.perform(post("/api/v1/tenant/home/orders")
                         .header("Authorization", "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -393,7 +396,7 @@ class CityCleanIntegrationTest {
                 .andExpect(jsonPath("$.data.status").value("AVAILABLE"));
 
         // 4. Commercial Monthly Auto-Bill generation (recalculates real material + expense costs) & payment
-        String testMonth = "2026-11";
+        String testMonth = String.format("%d-%02d", 2030 + (int) ((System.currentTimeMillis() / 1000) % 60), 1 + (int) (System.currentTimeMillis() % 12));
         MvcResult billRes = mockMvc.perform(post("/api/v1/tenant/commercial/bills/generate?billMonth=" + testMonth + "&projectId=" + projectId)
                         .header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isOk())
@@ -436,5 +439,143 @@ class CityCleanIntegrationTest {
             assertThat(n.path("title").asText()).doesNotContain("测试玻璃水");
             assertThat(n.path("title").asText()).doesNotContain("阶段二集成测试投诉");
         }
+    }
+
+    @Test
+    @Order(5)
+    void verifyPhase3QuotaHardEnforcementSupportTicketsAndPrometheus() throws Exception {
+        String platformToken = loginPlatform();
+
+        // 1. Prometheus endpoint exports custom CityClean SaaS metrics
+        String promBody = mockMvc.perform(get("/actuator/prometheus"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(promBody).contains("cityclean_tenants_active");
+        assertThat(promBody).contains("cityclean_quota_rejections_total");
+
+        // 2. Register isolated test tenant (BASIC: 20 employees / 2048 MB)
+        String code = "quota-test-" + (System.currentTimeMillis() % 100000);
+        MvcResult regRes = mockMvc.perform(post("/api/v1/auth/tenant/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "tenantCode", code,
+                                "companyName", "配额压测保洁公司",
+                                "contactName", "测试经理",
+                                "contactPhone", "13900009999",
+                                "businessMode", "HOME",
+                                "packageCode", "BASIC",
+                                "adminUsername", "admin",
+                                "adminPassword", "Admin@123"))))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode regData = objectMapper.readTree(regRes.getResponse().getContentAsString()).path("data");
+        long tenantId = regData.path("tenant").path("id").asLong();
+        String tenantToken = regData.path("token").asText();
+
+        // 3. Platform Admin tightens quota to 1 employee & 0 MB storage via quota-addon
+        mockMvc.perform(post("/api/v1/platform/tenants/" + tenantId + "/quota-addon")
+                        .header("Authorization", "Bearer " + platformToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "extraEmployees", -19,
+                                "extraStorageMb", -2048))))
+                .andExpect(status().isOk());
+
+        // 4. First employee succeeds (1 / 1), second employee is HARD BLOCKED with 403 / code=4033
+        mockMvc.perform(post("/api/v1/tenant/org/employees")
+                        .header("Authorization", "Bearer " + tenantToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "fullName", "一号员工",
+                                "phone", "13911110001",
+                                "jobTitle", "保洁员",
+                                "hourlyRate", 45))))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/v1/tenant/org/employees")
+                        .header("Authorization", "Bearer " + tenantToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "fullName", "超额员工",
+                                "phone", "13911110002",
+                                "jobTitle", "保洁员",
+                                "hourlyRate", 45))))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(4033));
+
+        // 5. Storage upload is HARD BLOCKED with 403 / code=4033 when storage ceiling is 0 MB
+        MockMultipartFile testFile = new MockMultipartFile(
+                "file", "proof.txt", MediaType.TEXT_PLAIN_VALUE, "cityclean-quota-test-content".getBytes());
+        mockMvc.perform(multipart("/api/v1/tenant/files/upload")
+                        .file(testFile)
+                        .param("module", "quota_test")
+                        .header("Authorization", "Bearer " + tenantToken))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(4033));
+
+        // 6. Tenant submits support ticket requesting quota expansion
+        MvcResult tkRes = mockMvc.perform(post("/api/v1/tenant/support/tickets")
+                        .header("Authorization", "Bearer " + tenantToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "category", "QUOTA",
+                                "subject", "申请增购员工席位与存储空间",
+                                "content", "业务增长，请开通 +5 人席位并恢复 2GB 存储"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("OPEN"))
+                .andReturn();
+        long ticketId = objectMapper.readTree(tkRes.getResponse().getContentAsString()).path("data").path("id").asLong();
+
+        // 7. Platform Admin expands quota (+5 employees -> limit 6; restore 2048 MB storage) and resolves ticket
+        mockMvc.perform(post("/api/v1/platform/tenants/" + tenantId + "/quota-addon")
+                        .header("Authorization", "Bearer " + platformToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "extraEmployees", -14,
+                                "extraStorageMb", 0))))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/v1/platform/support/tickets/" + ticketId + "/reply")
+                        .header("Authorization", "Bearer " + platformToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "status", "RESOLVED",
+                                "reply", "已为您扩容至 6 人席位并恢复 2048 MB 存储，立即生效"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("RESOLVED"));
+
+        // 8. Retrying employee creation & file upload now succeeds!
+        mockMvc.perform(post("/api/v1/tenant/org/employees")
+                        .header("Authorization", "Bearer " + tenantToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "fullName", "扩容后二号员工",
+                                "phone", "13911110002",
+                                "jobTitle", "保洁员",
+                                "hourlyRate", 45))))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(multipart("/api/v1/tenant/files/upload")
+                        .file(testFile)
+                        .param("module", "quota_test")
+                        .header("Authorization", "Bearer " + tenantToken))
+                .andExpect(status().isOk());
+
+        // 9. Verify live tenant usage summary & platform monitoring snapshot
+        mockMvc.perform(get("/api/v1/tenant/subscription/usage")
+                        .header("Authorization", "Bearer " + tenantToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.employeeCount").value(2))
+                .andExpect(jsonPath("$.data.employeeLimit").value(6));
+
+        mockMvc.perform(get("/api/v1/platform/monitoring")
+                        .header("Authorization", "Bearer " + platformToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("HEALTHY"))
+                .andExpect(jsonPath("$.data.services.mysql").value("UP"))
+                .andExpect(jsonPath("$.data.services.redis").value("UP"))
+                .andExpect(jsonPath("$.data.services.rabbitmq").value("UP"))
+                .andExpect(jsonPath("$.data.metrics.employeeQuotaRejections").value(org.hamcrest.Matchers.greaterThanOrEqualTo(1)))
+                .andExpect(jsonPath("$.data.metrics.storageQuotaRejections").value(org.hamcrest.Matchers.greaterThanOrEqualTo(1)));
     }
 }

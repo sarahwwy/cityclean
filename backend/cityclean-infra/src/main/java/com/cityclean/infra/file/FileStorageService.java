@@ -3,9 +3,11 @@ package com.cityclean.infra.file;
 import com.cityclean.common.exception.BizException;
 import com.cityclean.common.exception.ErrorCode;
 import com.cityclean.security.context.SecurityContextHelper;
+import com.cityclean.security.feature.TenantQuotaChecker;
 import com.cityclean.tenant.context.TenantContextHolder;
 import io.minio.*;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -23,6 +25,7 @@ import java.util.UUID;
 public class FileStorageService {
 
     private final FileRecordMapper fileRecordMapper;
+    private final ObjectProvider<TenantQuotaChecker> quotaCheckerProvider;
     private final String minioEndpoint;
     private final String accessKey;
     private final String secretKey;
@@ -32,12 +35,14 @@ public class FileStorageService {
 
     public FileStorageService(
             FileRecordMapper fileRecordMapper,
+            ObjectProvider<TenantQuotaChecker> quotaCheckerProvider,
             @Value("${cityclean.minio.endpoint:http://localhost:9000}") String minioEndpoint,
             @Value("${cityclean.minio.access-key:minioadmin}") String accessKey,
             @Value("${cityclean.minio.secret-key:minioadmin123}") String secretKey,
             @Value("${cityclean.minio.bucket:cityclean}") String bucket,
             @Value("${cityclean.storage.fallback-dir:/tmp/cityclean-storage}") String fallbackDir) {
         this.fileRecordMapper = fileRecordMapper;
+        this.quotaCheckerProvider = quotaCheckerProvider;
         this.minioEndpoint = minioEndpoint;
         this.accessKey = accessKey;
         this.secretKey = secretKey;
@@ -65,6 +70,10 @@ public class FileStorageService {
         }
         Long tenantId = SecurityContextHelper.getTenantId();
         Long userId = SecurityContextHelper.getUserId();
+        TenantQuotaChecker checker = quotaCheckerProvider.getIfAvailable();
+        if (checker != null) {
+            checker.checkStorageQuota(tenantId, file.getSize());
+        }
         String safeModule = (bizModule == null || bizModule.isBlank()) ? "general" : bizModule.replaceAll("[^a-zA-Z0-9_-]", "");
         String originalName = file.getOriginalFilename() != null ? file.getOriginalFilename() : "upload.bin";
         String ext = originalName.contains(".") ? originalName.substring(originalName.lastIndexOf('.')) : "";

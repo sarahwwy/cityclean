@@ -11,8 +11,10 @@ import com.cityclean.org.mapper.DepartmentMapper;
 import com.cityclean.org.mapper.EmployeeMapper;
 import com.cityclean.org.mapper.TeamMapper;
 import com.cityclean.security.context.SecurityContextHelper;
+import com.cityclean.security.feature.TenantQuotaChecker;
 import com.cityclean.security.model.LoginUser;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
@@ -27,6 +29,7 @@ public class OrganizationService {
     private final DepartmentMapper departmentMapper;
     private final TeamMapper teamMapper;
     private final EmployeeMapper employeeMapper;
+    private final ObjectProvider<TenantQuotaChecker> quotaCheckerProvider;
 
     public List<Department> listDepartments() {
         return departmentMapper.selectList(new LambdaQueryWrapper<Department>().orderByAsc(Department::getId));
@@ -93,6 +96,10 @@ public class OrganizationService {
     }
 
     public Employee createEmployee(Employee emp) {
+        TenantQuotaChecker checker = quotaCheckerProvider.getIfAvailable();
+        if (checker != null) {
+            checker.checkEmployeeQuota(SecurityContextHelper.getTenantId());
+        }
         if (!StringUtils.hasText(emp.getEmpNo())) {
             emp.setEmpNo("EMP" + (1000 + (int) (Math.random() * 9000)));
         }
