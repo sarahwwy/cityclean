@@ -79,8 +79,38 @@
       </el-table>
     </div>
 
-    <!-- 派单弹窗 -->
-    <el-dialog v-model="assignDialog.visible" title="调度派单（自动冲突检测）" width="560px">
+    <!-- 派单弹窗（含智能派单推荐） -->
+    <el-dialog v-model="assignDialog.visible" title="智能调度派单（五维推荐 + 冲突硬检测）" width="680px">
+      <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 10px 12px; margin-bottom: 14px">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px">
+          <div style="font-size: 13px; font-weight: 600; color: #166534">
+            智能调度推荐（技能 30% · GPS距离 25% · 负载均衡 20% · 口碑熟客 25%）
+          </div>
+          <el-button size="small" type="success" :disabled="!assignDialog.rec?.recommendedTeam?.length" @click="applyTaskRecommendation">
+            一键采纳推荐方案
+          </el-button>
+        </div>
+        <div v-if="assignDialog.loadingRec" style="font-size: 12px; color: #64748b">正在评估排班冲突、距离与服务口碑...</div>
+        <div v-else-if="assignDialog.rec?.candidates?.length" style="display: flex; flex-direction: column; gap: 6px; max-height: 185px; overflow-y: auto">
+          <div
+            v-for="c in assignDialog.rec.candidates.slice(0, 5)"
+            :key="c.employeeId"
+            style="display: flex; justify-content: space-between; align-items: center; background: #fff; border: 1px solid #e2e8f0; border-radius: 6px; padding: 6px 10px; font-size: 12px"
+          >
+            <div>
+              <el-tag size="small" :type="c.eligible ? (c.rank === 1 ? 'success' : 'primary') : 'danger'" style="margin-right: 6px">
+                {{ c.eligible ? `#${c.rank} · ${c.totalScore}分` : '不可派' }}
+              </el-tag>
+              <strong>{{ c.fullName }}</strong>
+              <span style="color: #64748b; margin-left: 6px">{{ (c.reasons || []).slice(0, 3).join(' · ') }}</span>
+            </div>
+            <div style="color: #64748b; white-space: nowrap">
+              技{{ c.breakdown?.skillScore }} / 距{{ c.breakdown?.distanceScore }} / 负{{ c.breakdown?.workloadScore }} / 质{{ c.breakdown?.qualityScore }}
+            </div>
+          </div>
+        </div>
+      </div>
+
       <div v-for="(r, idx) in assignDialog.rows" :key="idx" style="display: grid; grid-template-columns: 1.2fr 1.2fr 70px 44px; gap: 8px; margin-bottom: 10px; align-items: center">
         <el-select v-model="r.employeeId" placeholder="选择员工">
           <el-option v-for="e in employees" :key="e.id" :label="`${e.fullName} (${e.jobTitle})`" :value="e.id" />
@@ -133,7 +163,7 @@ const sourceFilter = ref('')
 const statusFilter = ref('')
 const tasks = ref<any[]>([])
 const employees = ref<any[]>([])
-const assignDialog = reactive<any>({ visible: false, taskId: 0, rows: [] })
+const assignDialog = reactive<any>({ visible: false, taskId: 0, rows: [], rec: null, loadingRec: false })
 const detailDrawer = reactive<any>({ visible: false, data: null })
 
 function sourceLabel(s: string) {
@@ -156,12 +186,30 @@ async function load() {
   employees.value = emps
 }
 
-function openAssign(row: any) {
+async function openAssign(row: any) {
   assignDialog.taskId = row.id
   assignDialog.rows = row.assignments?.length
     ? row.assignments.map((a: any) => ({ employeeId: a.employeeId, assignedArea: a.assignedArea, isLeader: Boolean(a.isLeader) }))
     : [{ employeeId: employees.value[0]?.id || null, assignedArea: '全区域', isLeader: true }]
+  assignDialog.rec = null
+  assignDialog.loadingRec = true
   assignDialog.visible = true
+  try {
+    assignDialog.rec = await http.get(`/api/v1/tenant/dispatch/recommend/task/${row.id}`)
+  } finally {
+    assignDialog.loadingRec = false
+  }
+}
+
+function applyTaskRecommendation() {
+  const team = assignDialog.rec?.recommendedTeam || []
+  if (!team.length) return
+  assignDialog.rows = team.map((m: any) => ({
+    employeeId: m.employeeId,
+    assignedArea: m.assignedArea || '全区域',
+    isLeader: Boolean(m.isLeader)
+  }))
+  ElMessage.success(`已采纳智能调度推荐（${team.length} 人组合）`)
 }
 
 async function submitAssign() {

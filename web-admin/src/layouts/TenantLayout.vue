@@ -143,6 +143,7 @@ const scopeLabel = computed(() => {
 function iconFor(path: string) {
   const icons: Record<string, string> = {
     '/dashboard': 'DataBoard',
+    '/ai-analytics': 'TrendCharts',
     '/org': 'UserFilled',
     '/customers': 'OfficeBuilding',
     '/home-orders': 'House',

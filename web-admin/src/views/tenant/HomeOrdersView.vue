@@ -145,8 +145,38 @@
       </template>
     </el-dialog>
 
-    <!-- 多人分工派单弹窗 -->
-    <el-dialog v-model="dispatchDialog.visible" title="多人协作分工派单（自动冲突检测）" width="580px">
+    <!-- 多人分工派单弹窗（含智能派单推荐） -->
+    <el-dialog v-model="dispatchDialog.visible" title="智能分工派单（五维推荐 + 冲突硬检测）" width="680px">
+      <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 10px 12px; margin-bottom: 14px">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px">
+          <div style="font-size: 13px; font-weight: 600; color: #166534">
+            智能派单推荐（技能 30% · GPS距离 25% · 负载均衡 20% · 口碑熟客 25%）
+          </div>
+          <el-button size="small" type="success" :disabled="!dispatchDialog.rec?.recommendedTeam?.length" @click="applyHomeRecommendation">
+            一键采纳推荐方案
+          </el-button>
+        </div>
+        <div v-if="dispatchDialog.loadingRec" style="font-size: 12px; color: #64748b">正在综合排班冲突、距离与口碑计算最优人选...</div>
+        <div v-else-if="dispatchDialog.rec?.candidates?.length" style="display: flex; flex-direction: column; gap: 6px; max-height: 185px; overflow-y: auto">
+          <div
+            v-for="c in dispatchDialog.rec.candidates.slice(0, 5)"
+            :key="c.employeeId"
+            style="display: flex; justify-content: space-between; align-items: center; background: #fff; border: 1px solid #e2e8f0; border-radius: 6px; padding: 6px 10px; font-size: 12px"
+          >
+            <div>
+              <el-tag size="small" :type="c.eligible ? (c.rank === 1 ? 'success' : 'primary') : 'danger'" style="margin-right: 6px">
+                {{ c.eligible ? `#${c.rank} · ${c.totalScore}分` : '不可派' }}
+              </el-tag>
+              <strong>{{ c.fullName }}</strong>
+              <span style="color: #64748b; margin-left: 6px">{{ (c.reasons || []).slice(0, 3).join(' · ') }}</span>
+            </div>
+            <div style="color: #64748b; white-space: nowrap">
+              技{{ c.breakdown?.skillScore }} / 距{{ c.breakdown?.distanceScore }} / 负{{ c.breakdown?.workloadScore }} / 质{{ c.breakdown?.qualityScore }}
+            </div>
+          </div>
+        </div>
+      </div>
+
       <div v-for="(item, idx) in dispatchDialog.rows" :key="idx" style="display: grid; grid-template-columns: 1.2fr 1.2fr 80px 56px; gap: 8px; margin-bottom: 10px; align-items: center">
         <el-select v-model="item.employeeId" placeholder="选择员工">
           <el-option v-for="e in employees" :key="e.id" :label="`${e.fullName} (${e.skillsCsv || ''})`" :value="e.id" />
@@ -254,7 +284,7 @@ const svcForm = reactive({ serviceName: '', pricingMode: 'FIXED', basePrice: 260
 
 const quoteDialog = reactive<any>({ visible: false, orderId: 0, quotedAmount: 0, discountAmount: 0, skipPrepay: false, remark: '' })
 const payDialog = reactive<any>({ visible: false, orderId: 0, amount: 0, paymentMethod: 'WECHAT_TRANSFER', referenceNo: '', remark: '' })
-const dispatchDialog = reactive<any>({ visible: false, orderId: 0, rows: [] })
+const dispatchDialog = reactive<any>({ visible: false, orderId: 0, rows: [], rec: null, loadingRec: false })
 const settleDialog = reactive<any>({ visible: false, orderId: 0, preview: [] })
 const detailDrawer = reactive<any>({ visible: false, data: null })
 
@@ -347,10 +377,28 @@ async function submitPayment() {
   load()
 }
 
-function openDispatch(row: any) {
+async function openDispatch(row: any) {
   dispatchDialog.orderId = row.id
   dispatchDialog.rows = [{ employeeId: employees.value[0]?.id || null, assignedArea: '厨房与卫生间', isLeader: true }]
+  dispatchDialog.rec = null
+  dispatchDialog.loadingRec = true
   dispatchDialog.visible = true
+  try {
+    dispatchDialog.rec = await http.get(`/api/v1/tenant/dispatch/recommend/home-order/${row.id}`)
+  } finally {
+    dispatchDialog.loadingRec = false
+  }
+}
+
+function applyHomeRecommendation() {
+  const team = dispatchDialog.rec?.recommendedTeam || []
+  if (!team.length) return
+  dispatchDialog.rows = team.map((m: any) => ({
+    employeeId: m.employeeId,
+    assignedArea: m.assignedArea || '全区域',
+    isLeader: Boolean(m.isLeader)
+  }))
+  ElMessage.success(`已采纳智能推荐（${team.length} 人最优组合）`)
 }
 
 async function submitDispatch() {

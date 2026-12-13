@@ -51,6 +51,10 @@ cityclean:
     fallback-dir: /tmp/cityclean-storage
   seed:
     enabled: true
+  ai:
+    api-key: ${CITYCLEAN_AI_API_KEY:}
+    base-url: ${CITYCLEAN_AI_BASE_URL:https://api.openai.com/v1}
+    model: ${CITYCLEAN_AI_MODEL:gpt-4o-mini}
 
 springdoc:
   api-docs:

@@ -578,4 +578,107 @@ class CityCleanIntegrationTest {
                 .andExpect(jsonPath("$.data.metrics.employeeQuotaRejections").value(org.hamcrest.Matchers.greaterThanOrEqualTo(1)))
                 .andExpect(jsonPath("$.data.metrics.storageQuotaRejections").value(org.hamcrest.Matchers.greaterThanOrEqualTo(1)));
     }
+
+    @Test
+    @Order(6)
+    void verifyPhase4SmartDispatchAndAiBusinessAnalytics() throws Exception {
+        String blueSkyToken = loginTenant("blue-sky", "admin", "Admin@123");
+        String hongdaToken = loginTenant("hongda-clean", "admin", "Admin@123");
+
+        // 1. SaaS Package Feature Gate: BASIC (blue-sky) must be blocked from AI Analytics with 403 / 4031
+        mockMvc.perform(get("/api/v1/tenant/ai/analytics/overview")
+                        .header("Authorization", "Bearer " + blueSkyToken))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(4031));
+
+        // 2. Smart Dispatch Recommendation for Home Order & Unified Task
+        JsonNode orders = objectMapper.readTree(mockMvc.perform(get("/api/v1/tenant/home/orders")
+                .header("Authorization", "Bearer " + hongdaToken)).andReturn().getResponse().getContentAsString()).path("data");
+        long orderId = orders.get(0).path("id").asLong();
+
+        mockMvc.perform(get("/api/v1/tenant/dispatch/recommend/home-order/" + orderId)
+                        .header("Authorization", "Bearer " + hongdaToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.candidates.length()").value(org.hamcrest.Matchers.greaterThanOrEqualTo(1)))
+                .andExpect(jsonPath("$.data.candidates[0].breakdown.skillScore").isNumber())
+                .andExpect(jsonPath("$.data.candidates[0].breakdown.distanceScore").isNumber())
+                .andExpect(jsonPath("$.data.candidates[0].breakdown.workloadScore").isNumber())
+                .andExpect(jsonPath("$.data.candidates[0].breakdown.qualityScore").isNumber());
+
+        // Find an assigned task to verify hard conflict exclusion in ad-hoc preview
+        JsonNode tasks = objectMapper.readTree(mockMvc.perform(get("/api/v1/tenant/tasks")
+                .header("Authorization", "Bearer " + hongdaToken)).andReturn().getResponse().getContentAsString()).path("data");
+        JsonNode assignedTask = null;
+        for (JsonNode t : tasks) {
+            if (t.path("assignments").isArray() && t.path("assignments").size() > 0 && !t.path("scheduledDate").asText().isEmpty()) {
+                assignedTask = t;
+                break;
+            }
+        }
+        assertThat(assignedTask).isNotNull();
+        long busyEmpId = assignedTask.path("assignments").get(0).path("employeeId").asLong();
+
+        mockMvc.perform(get("/api/v1/tenant/dispatch/recommend/task/" + assignedTask.path("id").asLong())
+                        .header("Authorization", "Bearer " + hongdaToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.recommendedTeam.length()").value(org.hamcrest.Matchers.greaterThanOrEqualTo(1)));
+
+        MvcResult previewRes = mockMvc.perform(post("/api/v1/tenant/dispatch/recommend/preview")
+                        .header("Authorization", "Bearer " + hongdaToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "scheduledDate", assignedTask.path("scheduledDate").asText(),
+                                "startTime", assignedTask.path("startTime").asText(),
+                                "endTime", assignedTask.path("endTime").asText(),
+                                "keywords", "深度保洁 擦玻璃",
+                                "requiredStaff", 2))))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode previewCandidates = objectMapper.readTree(previewRes.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8))
+                .path("data").path("candidates");
+        boolean foundBusyMarkedIneligible = false;
+        for (JsonNode c : previewCandidates) {
+            if (c.path("employeeId").asLong() == busyEmpId) {
+                assertThat(c.path("eligible").asBoolean()).isFalse();
+                assertThat(c.path("conflictReason").asText()).contains("时段冲突");
+                foundBusyMarkedIneligible = true;
+            }
+        }
+        assertThat(foundBusyMarkedIneligible).isTrue();
+
+        // 3. AI Business Analytics Overview (ENTERPRISE: hongda-clean)
+        mockMvc.perform(get("/api/v1/tenant/ai/analytics/overview")
+                        .header("Authorization", "Bearer " + hongdaToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.healthScore").isNumber())
+                .andExpect(jsonPath("$.data.healthDimensions.revenueHealth").isNumber())
+                .andExpect(jsonPath("$.data.projectProfitability.length()").value(org.hamcrest.Matchers.greaterThanOrEqualTo(1)))
+                .andExpect(jsonPath("$.data.employeeEfficiency.length()").value(org.hamcrest.Matchers.greaterThanOrEqualTo(1)))
+                .andExpect(jsonPath("$.data.revenueForecast.next30dBaseline").isNumber())
+                .andExpect(jsonPath("$.data.aiInsights.length()").value(org.hamcrest.Matchers.greaterThanOrEqualTo(1)));
+
+        // 4. Interactive AI Q&A
+        MvcResult askRes = mockMvc.perform(post("/api/v1/tenant/ai/analytics/ask")
+                        .header("Authorization", "Bearer " + hongdaToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("question", "商业项目毛利率情况及优化建议？"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.highlights.length()").value(4))
+                .andReturn();
+        String askAnswer = objectMapper.readTree(askRes.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8))
+                .path("data").path("answer").asText();
+        assertThat(askAnswer).contains("毛利");
+
+        // 5. Generate & Archive AI Diagnostic Report Snapshot
+        mockMvc.perform(post("/api/v1/tenant/ai/analytics/reports/generate")
+                        .header("Authorization", "Bearer " + hongdaToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").isNumber())
+                .andExpect(jsonPath("$.data.healthScore").isNumber());
+
+        mockMvc.perform(get("/api/v1/tenant/ai/analytics/reports")
+                        .header("Authorization", "Bearer " + hongdaToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(org.hamcrest.Matchers.greaterThanOrEqualTo(1)));
+    }
 }

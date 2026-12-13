@@ -6,6 +6,7 @@
         <p>{{ auth.tenant?.companyName }} · 实时汇总家庭保洁、商业项目、任务履约与收款经营数据</p>
       </div>
       <div style="display: flex; gap: 10px">
+        <el-button v-if="auth.hasFeature('ANALYTICS_ADVANCED')" type="success" @click="$router.push('/ai-analytics')">AI 经营分析</el-button>
         <el-button type="primary" @click="$router.push('/home-orders')">新建家庭预约单</el-button>
         <el-button v-if="auth.hasFeature('COMMERCIAL_CLEANING')" @click="$router.push('/commercial')">商业项目与巡检</el-button>
         <el-button @click="load">刷新</el-button>

@@ -25,6 +25,7 @@ const router = createRouter({
       children: [
         { path: '', redirect: '/dashboard' },
         { path: 'dashboard', name: 'Dashboard', component: () => import('@/views/tenant/DashboardView.vue') },
+        { path: 'ai-analytics', name: 'AiAnalytics', component: () => import('@/views/tenant/AiAnalyticsView.vue') },
         { path: 'org', name: 'Org', component: () => import('@/views/tenant/OrgEmployeesView.vue') },
         { path: 'customers', name: 'Customers', component: () => import('@/views/tenant/CustomersView.vue') },
         { path: 'home-orders', name: 'HomeOrders', component: () => import('@/views/tenant/HomeOrdersView.vue') },
