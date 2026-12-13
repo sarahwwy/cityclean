@@ -30,44 +30,44 @@
       </div>
 
       <el-table :data="complaints" stripe size="small">
-        <el-table-column prop="complaintNo" label="工单编号" width="148" />
-        <el-table-column label="严重度" width="84">
+        <el-table-column prop="complaintNo" label="工单号" width="132" />
+        <el-table-column label="级别" width="74">
           <template #default="{ row }">
             <el-tag size="small" :type="sevType(row.severity)">{{ row.severity }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="客户 / 业务" width="150" show-overflow-tooltip>
+        <el-table-column label="客户" width="106" show-overflow-tooltip>
           <template #default="{ row }">
             <div style="font-weight: 600">{{ row.customerName }}</div>
-            <div style="font-size: 12px; color: #64748b">{{ row.bizType === 'HOME_ORDER' ? '家庭保洁' : '商业项目' }}</div>
+            <div style="font-size: 11px; color: #64748b">{{ row.bizType === 'HOME_ORDER' ? '家庭' : '商业' }}</div>
           </template>
         </el-table-column>
-        <el-table-column label="投诉主题与详情" min-width="210" show-overflow-tooltip>
+        <el-table-column label="投诉主题与详情" min-width="190" show-overflow-tooltip>
           <template #default="{ row }">
             <div style="font-weight: 600">{{ row.title }}</div>
             <div style="font-size: 12px; color: #64748b">{{ row.description }}</div>
           </template>
         </el-table-column>
-        <el-table-column label="责任人 / 整改单" width="135">
+        <el-table-column label="责任/整改" width="96">
           <template #default="{ row }">
             <div>{{ row.responsibleEmployeeName || '-' }}</div>
-            <div v-if="row.rectificationTaskId" style="font-size: 12px; color: #0f766e">任务 #{{ row.rectificationTaskId }}</div>
+            <div v-if="row.rectificationTaskId" style="font-size: 11px; color: #0f766e">任务 #{{ row.rectificationTaskId }}</div>
           </template>
         </el-table-column>
-        <el-table-column label="赔付" width="82">
+        <el-table-column label="赔付" width="66">
           <template #default="{ row }">¥{{ row.compensationAmount || 0 }}</template>
         </el-table-column>
-        <el-table-column label="状态" width="108">
+        <el-table-column label="状态" width="96">
           <template #default="{ row }">
             <el-tag size="small" :type="row.status === 'CLOSED' || row.status === 'RESOLVED' ? 'success' : row.status === 'INVESTIGATING' ? 'warning' : 'danger'">
               {{ row.status }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="105">
+        <el-table-column label="操作" width="92">
           <template #default="{ row }">
             <el-button size="small" type="primary" plain @click="openResolve(row)">
-              {{ row.status === 'CLOSED' ? '查看' : '处理结案' }}
+              {{ row.status === 'CLOSED' ? '查看' : '处理' }}
             </el-button>
           </template>
         </el-table-column>

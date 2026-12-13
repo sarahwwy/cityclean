@@ -115,35 +115,35 @@
             <el-button size="small" @click="load">刷新</el-button>
           </div>
           <el-table :data="bills" stripe size="small">
-            <el-table-column prop="billNo" label="账单号" width="155" />
-            <el-table-column prop="billMonth" label="账期" width="84" />
-            <el-table-column prop="projectName" label="商业项目" min-width="160" show-overflow-tooltip />
-            <el-table-column label="收入 / 成本" width="160">
+            <el-table-column prop="billNo" label="账单号" width="138" />
+            <el-table-column prop="billMonth" label="账期" width="74" />
+            <el-table-column prop="projectName" label="商业项目" min-width="140" show-overflow-tooltip />
+            <el-table-column label="收入 / 成本" width="150">
               <template #default="{ row }">
                 <div>收入 ¥{{ row.contractRevenue }}</div>
-                <div style="font-size: 11px; color: #64748b">人 ¥{{ row.laborCost }} · 料 ¥{{ row.materialCost }} · 杂 ¥{{ row.otherExpense }}</div>
+                <div style="font-size: 11px; color: #64748b">人¥{{ row.laborCost }} · 料¥{{ row.materialCost }} · 杂¥{{ row.otherExpense }}</div>
               </template>
             </el-table-column>
-            <el-table-column label="毛利 / 毛利率" width="128">
+            <el-table-column label="毛利 / 率" width="104">
               <template #default="{ row }">
                 <strong style="color: #0f766e">¥{{ row.grossProfit }}</strong>
                 <div style="font-size: 11px; color: #64748b">{{ row.grossMarginPct }}%</div>
               </template>
             </el-table-column>
-            <el-table-column label="已回款" width="95">
+            <el-table-column label="已回款" width="84">
               <template #default="{ row }">¥{{ row.paidAmount }}</template>
             </el-table-column>
-            <el-table-column label="状态" width="96">
+            <el-table-column label="状态" width="84">
               <template #default="{ row }">
                 <el-tag size="small" :type="row.billStatus === 'PAID' ? 'success' : row.billStatus === 'ISSUED' ? 'warning' : 'info'">
                   {{ row.billStatus }}
                 </el-tag>
               </template>
             </el-table-column>
-            <el-table-column label="操作" width="155">
+            <el-table-column label="操作" width="132">
               <template #default="{ row }">
                 <el-button v-if="row.billStatus === 'DRAFT'" size="small" type="primary" plain @click="issueBill(row.id)">出账</el-button>
-                <el-button v-if="row.billStatus !== 'PAID'" size="small" type="success" plain @click="openBillPay(row)">登记回款</el-button>
+                <el-button v-if="row.billStatus !== 'PAID'" size="small" type="success" plain @click="openBillPay(row)">回款</el-button>
               </template>
             </el-table-column>
           </el-table>
