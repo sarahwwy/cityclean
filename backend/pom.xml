@@ -90,6 +90,11 @@
             </dependency>
             <dependency>
                 <groupId>com.cityclean</groupId>
+                <artifactId>module-resource</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.cityclean</groupId>
                 <artifactId>module-system</artifactId>
                 <version>${project.version}</version>
             </dependency>

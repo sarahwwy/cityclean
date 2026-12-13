@@ -34,11 +34,11 @@
         <div class="kpi-sub">客户总数 {{ stats.totalCustomers }} · 员工 {{ stats.totalEmployees }} 人</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-label">待审批异常打卡</div>
-        <div class="kpi-value" :style="{ color: stats.abnormalAttendanceCount > 0 ? '#dc2626' : '#0f766e' }">
-          {{ stats.abnormalAttendanceCount }}
+        <div class="kpi-label">待审批打卡 / 投诉 / 低库存</div>
+        <div class="kpi-value" :style="{ color: (stats.abnormalAttendanceCount + stats.openComplaints + stats.lowStockItems) > 0 ? '#dc2626' : '#0f766e' }">
+          {{ stats.abnormalAttendanceCount }} / {{ stats.openComplaints || 0 }} / {{ stats.lowStockItems || 0 }}
         </div>
-        <div class="kpi-sub">GPS 超出电子围栏需主管审核</div>
+        <div class="kpi-sub">异常打卡 · 未闭环投诉 · 耗材预警</div>
       </div>
     </div>
 

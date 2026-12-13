@@ -6,7 +6,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
 @SpringBootApplication(scanBasePackages = "com.cityclean")
-@MapperScan({"com.cityclean.**.mapper", "com.cityclean.infra.file", "com.cityclean.infra.audit"})
+@MapperScan({"com.cityclean.**.mapper", "com.cityclean.infra.file", "com.cityclean.infra.audit", "com.cityclean.infra.notification"})
 @EnableScheduling
 public class CityCleanApplication {
     public static void main(String[] args) {

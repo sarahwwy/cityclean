@@ -60,11 +60,13 @@ public class RbacService {
             createBuiltinRole(tenantId, "OPS_MANAGER", "运营经理", DataScopeType.ALL,
                     List.of("dashboard:view", "org:view", "crm:view", "home:view", "home:manage",
                             "commercial:view", "commercial:manage", "quality:inspect",
+                            "complaint:view", "complaint:manage", "resource:view", "resource:manage",
                             "task:view", "task:dispatch", "task:accept", "workforce:view", "workforce:approve"),
                     permByCode);
 
             createBuiltinRole(tenantId, "CS_STAFF", "客服专员", DataScopeType.DEPT,
-                    List.of("dashboard:view", "crm:view", "crm:manage", "home:view", "home:manage", "task:view"),
+                    List.of("dashboard:view", "crm:view", "crm:manage", "home:view", "home:manage",
+                            "complaint:view", "complaint:manage", "task:view"),
                     permByCode);
 
             createBuiltinRole(tenantId, "FINANCE", "财务专员", DataScopeType.ALL,
@@ -73,6 +75,7 @@ public class RbacService {
 
             createBuiltinRole(tenantId, "SUPERVISOR", "保洁主管", DataScopeType.TEAM,
                     List.of("dashboard:view", "org:view", "commercial:view", "quality:inspect",
+                            "resource:view", "resource:manage",
                             "task:view", "task:dispatch", "task:accept", "workforce:view", "workforce:approve"),
                     permByCode);
 

@@ -7,7 +7,8 @@
           <text class="date-line">今日任务 · {{ wb.date }}</text>
         </view>
         <view class="header-actions">
-          <text class="link-btn" @click="goAttendance">考勤记录</text>
+          <text class="link-btn" @click="goNotifications">消息</text>
+          <text class="link-btn" @click="goAttendance">考勤</text>
           <text class="link-btn" @click="logout">退出</text>
         </view>
       </view>
@@ -116,6 +117,10 @@ function openTask(id: number) {
 
 function goAttendance() {
   uni.navigateTo({ url: '/pages/attendance/attendance' })
+}
+
+function goNotifications() {
+  uni.navigateTo({ url: '/pages/notifications/notifications' })
 }
 
 function logout() {

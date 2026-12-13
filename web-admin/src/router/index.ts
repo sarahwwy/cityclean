@@ -29,8 +29,10 @@ const router = createRouter({
         { path: 'customers', name: 'Customers', component: () => import('@/views/tenant/CustomersView.vue') },
         { path: 'home-orders', name: 'HomeOrders', component: () => import('@/views/tenant/HomeOrdersView.vue') },
         { path: 'commercial', name: 'Commercial', component: () => import('@/views/tenant/CommercialView.vue') },
+        { path: 'complaints', name: 'Complaints', component: () => import('@/views/tenant/ComplaintsView.vue') },
         { path: 'tasks', name: 'Tasks', component: () => import('@/views/tenant/TaskCenterView.vue') },
         { path: 'workforce', name: 'Workforce', component: () => import('@/views/tenant/WorkforceView.vue') },
+        { path: 'resources', name: 'Resources', component: () => import('@/views/tenant/ResourcesView.vue') },
         { path: 'finance', name: 'Finance', component: () => import('@/views/tenant/FinanceView.vue') },
         { path: 'system', name: 'System', component: () => import('@/views/tenant/SystemRbacView.vue') }
       ]

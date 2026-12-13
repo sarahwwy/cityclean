@@ -2,9 +2,11 @@ package com.cityclean.analytics.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.cityclean.commercial.entity.CleaningProject;
+import com.cityclean.commercial.entity.CustomerComplaint;
 import com.cityclean.commercial.entity.InspectionRecord;
 import com.cityclean.commercial.entity.Rectification;
 import com.cityclean.commercial.mapper.CleaningProjectMapper;
+import com.cityclean.commercial.mapper.CustomerComplaintMapper;
 import com.cityclean.commercial.mapper.InspectionRecordMapper;
 import com.cityclean.commercial.mapper.RectificationMapper;
 import com.cityclean.common.api.Result;
@@ -14,6 +16,8 @@ import com.cityclean.home.entity.PaymentRecord;
 import com.cityclean.home.mapper.HomeOrderMapper;
 import com.cityclean.home.mapper.PaymentRecordMapper;
 import com.cityclean.org.mapper.EmployeeMapper;
+import com.cityclean.resource.entity.InventoryItem;
+import com.cityclean.resource.mapper.InventoryItemMapper;
 import com.cityclean.task.entity.AttendanceRecord;
 import com.cityclean.task.entity.ServiceTask;
 import com.cityclean.task.mapper.AttendanceRecordMapper;
@@ -39,6 +43,8 @@ public class DashboardController {
     private final CleaningProjectMapper projectMapper;
     private final InspectionRecordMapper inspectionMapper;
     private final RectificationMapper rectificationMapper;
+    private final CustomerComplaintMapper complaintMapper;
+    private final InventoryItemMapper inventoryMapper;
     private final ServiceTaskMapper taskMapper;
     private final AttendanceRecordMapper attendanceMapper;
 
@@ -71,6 +77,11 @@ public class DashboardController {
                 new LambdaQueryWrapper<AttendanceRecord>().eq(AttendanceRecord::getStatus, "ABNORMAL_PENDING"));
         long openRectifications = rectificationMapper.selectCount(
                 new LambdaQueryWrapper<Rectification>().in(Rectification::getStatus, List.of("OPEN", "SUBMITTED")));
+        long openComplaints = complaintMapper.selectCount(
+                new LambdaQueryWrapper<CustomerComplaint>().in(CustomerComplaint::getStatus, List.of("OPEN", "INVESTIGATING")));
+        long lowStockItems = inventoryMapper.selectList(null).stream()
+                .filter(i -> i.getCurrentStock() != null && i.getMinStock() != null && i.getCurrentStock().compareTo(i.getMinStock()) <= 0)
+                .count();
 
         List<InspectionRecord> inspections = inspectionMapper.selectList(null);
         double avgQualityScore = inspections.isEmpty() ? 100.0 :
@@ -99,6 +110,8 @@ public class DashboardController {
         data.put("totalCollectedRevenue", totalRevenue);
         data.put("abnormalAttendanceCount", abnormalAttendance);
         data.put("openRectifications", openRectifications);
+        data.put("openComplaints", openComplaints);
+        data.put("lowStockItems", lowStockItems);
         data.put("avgQualityScore", avgQualityScore);
         data.put("orderStatusDistribution", orderStatusCounts);
         data.put("taskSourceDistribution", taskSourceCounts);

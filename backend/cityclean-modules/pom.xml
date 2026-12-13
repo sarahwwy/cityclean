@@ -17,6 +17,7 @@
         <module>module-task</module>
         <module>module-home</module>
         <module>module-commercial</module>
+        <module>module-resource</module>
         <module>module-system</module>
         <module>module-analytics</module>
     </modules>

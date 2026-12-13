@@ -258,7 +258,7 @@ class CityCleanIntegrationTest {
         long siteId = sites.get(0).path("id").asLong();
 
         // Idempotent generation: run twice for same date window -> second run generates 0 duplicates
-        LocalDate futureStart = LocalDate.now().plusDays(10);
+        LocalDate futureStart = LocalDate.now().plusDays(25 + (int) (System.currentTimeMillis() % 60));
         mockMvc.perform(post("/api/v1/tenant/commercial/plans/generate-tasks?startDate=" + futureStart + "&days=2")
                         .header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isOk())
@@ -294,5 +294,147 @@ class CityCleanIntegrationTest {
                         .content(objectMapper.writeValueAsString(Map.of("passed", true, "comment", "复检合格"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("CLOSED"));
+    }
+
+    @Test
+    @Order(4)
+    void verifyPhase2ComplaintsInventoryMonthlyBillingAndRabbitMqNotifications() throws Exception {
+        String adminToken = loginTenant("hongda-clean", "admin", "Admin@123");
+        String blueSkyToken = loginTenant("blue-sky", "admin", "Admin@123");
+
+        JsonNode projects = objectMapper.readTree(mockMvc.perform(get("/api/v1/tenant/commercial/projects")
+                .header("Authorization", "Bearer " + adminToken)).andReturn().getResponse().getContentAsString()).path("data");
+        long projectId = projects.get(0).path("id").asLong();
+
+        JsonNode customers = objectMapper.readTree(mockMvc.perform(get("/api/v1/tenant/customers?type=HOME")
+                .header("Authorization", "Bearer " + adminToken)).andReturn().getResponse().getContentAsString()).path("data");
+        long custId = customers.get(0).path("id").asLong();
+
+        // 1. Customer Complaint + auto rectification task + close
+        MvcResult cmpRes = mockMvc.perform(post("/api/v1/tenant/complaints")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "customerId", custId,
+                                "bizType", "HOME_ORDER",
+                                "severity", "HIGH",
+                                "title", "阶段二集成测试投诉",
+                                "description", "客厅玻璃水痕未擦净",
+                                "spawnRectificationTask", true))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.complaint.status").value("INVESTIGATING"))
+                .andExpect(jsonPath("$.data.rectificationTask.id").isNumber())
+                .andReturn();
+        long cmpId = objectMapper.readTree(cmpRes.getResponse().getContentAsString()).path("data").path("complaint").path("id").asLong();
+
+        mockMvc.perform(put("/api/v1/tenant/complaints/" + cmpId)
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "status", "CLOSED",
+                                "resolutionNotes", "已完成返工复洁并赠优惠券",
+                                "compensationAmount", 30,
+                                "customerSatisfied", true))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("CLOSED"));
+
+        // 2. Inventory create + project stock OUT (triggers low stock alert via RabbitMQ)
+        MvcResult itemRes = mockMvc.perform(post("/api/v1/tenant/resources/inventory")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "itemName", "测试玻璃水",
+                                "category", "CLEANER",
+                                "unit", "瓶",
+                                "unitCost", 50.0,
+                                "currentStock", 10,
+                                "minStock", 5))))
+                .andExpect(status().isOk())
+                .andReturn();
+        long itemId = objectMapper.readTree(itemRes.getResponse().getContentAsString()).path("data").path("id").asLong();
+
+        mockMvc.perform(post("/api/v1/tenant/resources/stock-transactions")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "itemId", itemId,
+                                "txType", "OUT",
+                                "quantity", 6,
+                                "projectId", projectId,
+                                "remark", "测试项目耗材出库"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalCost").value(300.0));
+
+        // 3. Equipment create -> checkout -> return -> repair (spawns EQUIPMENT_MAINTENANCE task) -> maintenance done
+        MvcResult eqRes = mockMvc.perform(post("/api/v1/tenant/resources/equipment")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "equipmentName", "测试抛光机",
+                                "model", "P-100",
+                                "purchaseCost", 3500))))
+                .andExpect(status().isOk())
+                .andReturn();
+        long eqId = objectMapper.readTree(eqRes.getResponse().getContentAsString()).path("data").path("id").asLong();
+
+        mockMvc.perform(post("/api/v1/tenant/resources/equipment/" + eqId + "/repair")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("notes", "电机异响需要检修"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.equipment.status").value("MAINTENANCE"))
+                .andExpect(jsonPath("$.data.maintenanceTask.sourceType").value("EQUIPMENT_MAINTENANCE"));
+
+        mockMvc.perform(post("/api/v1/tenant/resources/equipment/" + eqId + "/maintenance-done")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("repairCost", 260, "notes", "更换碳刷"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("AVAILABLE"));
+
+        // 4. Commercial Monthly Auto-Bill generation (recalculates real material + expense costs) & payment
+        String testMonth = "2026-11";
+        MvcResult billRes = mockMvc.perform(post("/api/v1/tenant/commercial/bills/generate?billMonth=" + testMonth + "&projectId=" + projectId)
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.bills.length()").value(1))
+                .andReturn();
+        long billId = objectMapper.readTree(billRes.getResponse().getContentAsString())
+                .path("data").path("bills").get(0).path("id").asLong();
+
+        mockMvc.perform(post("/api/v1/tenant/commercial/bills/" + billId + "/issue")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.billStatus").value("ISSUED"));
+
+        mockMvc.perform(post("/api/v1/tenant/commercial/bills/" + billId + "/payments")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "amount", 50000,
+                                "paymentMethod", "BANK_TRANSFER",
+                                "referenceNo", "BANK-202611-001"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.billStatus").value("PAID"));
+
+        // 5. Verify RabbitMQ async notifications delivered to hongda-clean and strictly isolated from blue-sky
+        Thread.sleep(600);
+        MvcResult notifRes = mockMvc.perform(get("/api/v1/tenant/notifications")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode hongdaNotifs = objectMapper.readTree(notifRes.getResponse().getContentAsString()).path("data");
+        assertThat(hongdaNotifs.size()).isGreaterThanOrEqualTo(3);
+
+        // Tenant isolation: blue-sky must NOT see hongda-clean's notifications
+        MvcResult blueNotifRes = mockMvc.perform(get("/api/v1/tenant/notifications")
+                        .header("Authorization", "Bearer " + blueSkyToken))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode blueNotifs = objectMapper.readTree(blueNotifRes.getResponse().getContentAsString()).path("data");
+        for (JsonNode n : blueNotifs) {
+            assertThat(n.path("title").asText()).doesNotContain("测试玻璃水");
+            assertThat(n.path("title").asText()).doesNotContain("阶段二集成测试投诉");
+        }
     }
 }

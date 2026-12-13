@@ -9,9 +9,18 @@ cityclean/
 ├── backend/          # Java 21 + Spring Boot 3 + MyBatis-Plus 模块化单体后端
 ├── web-admin/        # Vue 3 + TypeScript + Element Plus（企业管理后台 + SaaS 平台管理端）
 ├── employee-mp/      # uni-app (Vue 3 + TypeScript) 员工移动端（支持微信小程序 & H5）
-├── deploy/           # Docker Compose（MySQL 8 / Redis 7 / MinIO）与 Nginx 配置
+├── deploy/           # Docker Compose（MySQL 8 / Redis 7 / MinIO / RabbitMQ）与 Nginx 配置
 └── docs/             # 架构与接口说明文档
 ```
+
+## 已落地功能（阶段一 MVP + 阶段二运营完善）
+
+- **多租户与四层权限**：Fail-Closed `tenant_id` SQL 隔离、SaaS 平台管理端、三档套餐门禁、RBAC + `ALL/DEPT/TEAM/SELF` 数据范围、员工与账号解耦
+- **家庭保洁 10 态闭环**：自定义服务项目定价、预约/报价/不可变收款/多人分工派单/排班冲突检测/GPS 200m 围栏打卡/验收/自动算薪
+- **商业保洁与月度自动账单**：合同 → 项目 → 站点 → 周期计划幂等生单 → 主管巡检整改 → 月度自动核算账单（真实人工 + 耗材出库 + 项目支出 = 真实毛利）与对公回款
+- **客户投诉工单**：投诉登记、责任人追溯、一键派发返工整改任务、赔付记录与满意度闭环
+- **库存耗材与设备领还**：耗材安全库存预警、出入库成本归集至商业项目、设备领用/归还/报修自动生维保任务
+- **RabbitMQ 异步消息中心**：携带 `X-Tenant-Id` 租户透传，支持管理端与员工端站内消息通知与微信订阅消息投递桩
 
 ## 快速启动（本地开发）
 

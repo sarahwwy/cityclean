@@ -22,5 +22,9 @@
             <groupId>com.cityclean</groupId>
             <artifactId>module-task</artifactId>
         </dependency>
+        <dependency>
+            <groupId>com.cityclean</groupId>
+            <artifactId>module-resource</artifactId>
+        </dependency>
     </dependencies>
 </project>

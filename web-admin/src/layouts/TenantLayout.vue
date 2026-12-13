@@ -42,6 +42,11 @@
           </el-tag>
         </div>
         <div class="topbar-right">
+          <el-badge :value="unreadCount" :hidden="unreadCount === 0" :max="99">
+            <el-button size="small" circle @click="openNotifications" title="异步消息通知中心">
+              <el-icon><Bell /></el-icon>
+            </el-button>
+          </el-badge>
           <span class="user-info">{{ auth.user?.realName }}（{{ (auth.user?.roles || []).join(', ') }}）</span>
           <el-button size="small" @click="handleLogout">退出登录</el-button>
         </div>
@@ -50,19 +55,79 @@
         <router-view />
       </main>
     </div>
+
+    <el-drawer v-model="notifDrawer" title="异步消息通知中心（RabbitMQ）" size="460px">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px">
+        <span style="font-size: 13px; color: #64748b">未读 {{ unreadCount }} 条 · 租户隔离投递</span>
+        <el-button size="small" type="primary" link @click="markAllRead" :disabled="unreadCount === 0">全部标为已读</el-button>
+      </div>
+      <div v-if="!notifications.length" style="text-align: center; color: #94a3b8; padding: 36px 0; font-size: 13px">暂无消息通知</div>
+      <div
+        v-for="n in notifications"
+        :key="n.id"
+        class="notif-item"
+        :class="{ unread: !n.isRead }"
+        @click="markOneRead(n)"
+      >
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px">
+          <el-tag size="small" :type="notifTagType(n.category)">{{ n.category }}</el-tag>
+          <span style="font-size: 11px; color: #94a3b8">{{ n.createdAt }}</span>
+        </div>
+        <div style="font-size: 14px; font-weight: 600; color: #0f172a">{{ n.title }}</div>
+        <div style="font-size: 12px; color: #475569; margin-top: 4px; line-height: 1.5">{{ n.content }}</div>
+      </div>
+    </el-drawer>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import http from '@/api/http'
 
 const auth = useAuthStore()
 const router = useRouter()
+const notifDrawer = ref(false)
+const notifications = ref<any[]>([])
+const unreadCount = ref(0)
+
+async function loadUnread() {
+  try {
+    const res: any = await http.get('/api/v1/tenant/notifications/unread-count')
+    unreadCount.value = res?.count || 0
+  } catch {}
+}
+
+async function openNotifications() {
+  notifDrawer.value = true
+  notifications.value = await http.get('/api/v1/tenant/notifications')
+  await loadUnread()
+}
+
+async function markOneRead(n: any) {
+  if (n.isRead) return
+  await http.post(`/api/v1/tenant/notifications/${n.id}/read`)
+  n.isRead = 1
+  unreadCount.value = Math.max(0, unreadCount.value - 1)
+}
+
+async function markAllRead() {
+  await http.post('/api/v1/tenant/notifications/read-all')
+  notifications.value.forEach((n) => (n.isRead = 1))
+  unreadCount.value = 0
+}
+
+function notifTagType(cat: string) {
+  if (cat === 'COMPLAINT' || cat === 'LOW_STOCK') return 'danger'
+  if (cat === 'ATTENDANCE') return 'warning'
+  if (cat === 'BILLING') return 'success'
+  return 'primary'
+}
 
 onMounted(() => {
   auth.refreshMe().catch(() => {})
+  loadUnread()
 })
 
 const scopeLabel = computed(() => {
@@ -82,8 +147,10 @@ function iconFor(path: string) {
     '/customers': 'OfficeBuilding',
     '/home-orders': 'House',
     '/commercial': 'Suitcase',
+    '/complaints': 'Warning',
     '/tasks': 'List',
     '/workforce': 'Calendar',
+    '/resources': 'Box',
     '/finance': 'Wallet',
     '/system': 'Setting'
   }
@@ -236,5 +303,24 @@ function handleLogout() {
   max-width: 1440px;
   width: 100%;
   margin: 0 auto;
+}
+
+.notif-item {
+  padding: 12px 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  margin-bottom: 10px;
+  cursor: pointer;
+  background: #ffffff;
+  transition: background 0.14s ease;
+}
+
+.notif-item.unread {
+  background: #f0fdfa;
+  border-color: #99f6e4;
+}
+
+.notif-item:hover {
+  background: #f8fafc;
 }
 </style>

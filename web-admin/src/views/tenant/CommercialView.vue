@@ -105,26 +105,74 @@
             </el-table-column>
           </el-table>
         </el-tab-pane>
+
+        <el-tab-pane label="月度自动账单与回款" name="bills">
+          <div class="toolbar-row">
+            <div class="toolbar-left">
+              <el-date-picker v-model="billMonth" type="month" value-format="YYYY-MM" placeholder="选择账期月份" style="width: 150px" />
+              <el-button type="primary" size="small" @click="generateBills">一键自动核算并生成月度账单</el-button>
+            </div>
+            <el-button size="small" @click="load">刷新</el-button>
+          </div>
+          <el-table :data="bills" stripe size="small">
+            <el-table-column prop="billNo" label="账单号" width="155" />
+            <el-table-column prop="billMonth" label="账期" width="84" />
+            <el-table-column prop="projectName" label="商业项目" min-width="160" show-overflow-tooltip />
+            <el-table-column label="收入 / 成本" width="160">
+              <template #default="{ row }">
+                <div>收入 ¥{{ row.contractRevenue }}</div>
+                <div style="font-size: 11px; color: #64748b">人 ¥{{ row.laborCost }} · 料 ¥{{ row.materialCost }} · 杂 ¥{{ row.otherExpense }}</div>
+              </template>
+            </el-table-column>
+            <el-table-column label="毛利 / 毛利率" width="128">
+              <template #default="{ row }">
+                <strong style="color: #0f766e">¥{{ row.grossProfit }}</strong>
+                <div style="font-size: 11px; color: #64748b">{{ row.grossMarginPct }}%</div>
+              </template>
+            </el-table-column>
+            <el-table-column label="已回款" width="95">
+              <template #default="{ row }">¥{{ row.paidAmount }}</template>
+            </el-table-column>
+            <el-table-column label="状态" width="96">
+              <template #default="{ row }">
+                <el-tag size="small" :type="row.billStatus === 'PAID' ? 'success' : row.billStatus === 'ISSUED' ? 'warning' : 'info'">
+                  {{ row.billStatus }}
+                </el-tag>
+              </template>
+            </el-table-column>
+            <el-table-column label="操作" width="155">
+              <template #default="{ row }">
+                <el-button v-if="row.billStatus === 'DRAFT'" size="small" type="primary" plain @click="issueBill(row.id)">出账</el-button>
+                <el-button v-if="row.billStatus !== 'PAID'" size="small" type="success" plain @click="openBillPay(row)">登记回款</el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+        </el-tab-pane>
       </el-tabs>
     </div>
 
     <!-- 项目月度毛利抽屉 -->
-    <el-drawer v-model="summaryDrawer.visible" title="商业保洁项目月度经营分析" size="480px">
+    <el-drawer v-model="summaryDrawer.visible" title="商业保洁项目月度经营分析（真实成本核算）" size="500px">
       <div v-if="summaryDrawer.data">
         <h3 style="margin-top: 0">{{ summaryDrawer.data.projectName }}</h3>
         <div class="kpi-grid" style="grid-template-columns: 1fr 1fr">
           <div class="kpi-card">
-            <div class="kpi-label">当月项目收入</div>
+            <div class="kpi-label">当月合同收入</div>
             <div class="kpi-value" style="font-size: 22px">¥{{ summaryDrawer.data.monthlyRevenue }}</div>
           </div>
           <div class="kpi-card">
-            <div class="kpi-label">预估项目毛利</div>
+            <div class="kpi-label">真实核算项目毛利</div>
             <div class="kpi-value" style="font-size: 22px; color: #0f766e">¥{{ summaryDrawer.data.grossProfit }}</div>
           </div>
           <div class="kpi-card">
             <div class="kpi-label">打卡核算人工成本</div>
             <div class="kpi-value" style="font-size: 20px">¥{{ summaryDrawer.data.laborCost }}</div>
             <div class="kpi-sub">累计工时 {{ summaryDrawer.data.totalWorkHours }} 小时</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">真实耗材 + 其他支出</div>
+            <div class="kpi-value" style="font-size: 20px">¥{{ Number(summaryDrawer.data.materialCost || 0) + Number(summaryDrawer.data.otherExpense || 0) }}</div>
+            <div class="kpi-sub">耗材 ¥{{ summaryDrawer.data.materialCost || 0 }} · 其他 ¥{{ summaryDrawer.data.otherExpense || 0 }}</div>
           </div>
           <div class="kpi-card">
             <div class="kpi-label">质量均分 / 完成率</div>
@@ -253,6 +301,25 @@
         <el-button type="primary" @click="saveInspection">提交巡检</el-button>
       </template>
     </el-dialog>
+
+    <!-- 商业账单回款 -->
+    <el-dialog v-model="billPayDialog.visible" title="登记商业账单回款（入不可变流水账本）" width="440px">
+      <el-form label-width="96px">
+        <el-form-item label="回款金额(元)"><el-input-number v-model="billPayDialog.amount" :min="1" /></el-form-item>
+        <el-form-item label="收款方式">
+          <el-select v-model="billPayDialog.paymentMethod" style="width: 100%">
+            <el-option label="对公银行转账" value="BANK_TRANSFER" />
+            <el-option label="微信/支付宝" value="WECHAT_TRANSFER" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="银行回单号"><el-input v-model="billPayDialog.referenceNo" /></el-form-item>
+        <el-form-item label="备注"><el-input v-model="billPayDialog.remark" /></el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="billPayDialog.visible = false">取消</el-button>
+        <el-button type="primary" @click="submitBillPay">确认入账</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -262,12 +329,14 @@ import { ElMessage } from 'element-plus'
 import http from '@/api/http'
 
 const tab = ref('contracts')
+const billMonth = ref(new Date().toISOString().slice(0, 7))
 const contracts = ref<any[]>([])
 const projects = ref<any[]>([])
 const sites = ref<any[]>([])
 const plans = ref<any[]>([])
 const inspections = ref<any[]>([])
 const rectifications = ref<any[]>([])
+const bills = ref<any[]>([])
 const enterpriseCustomers = ref<any[]>([])
 const employees = ref<any[]>([])
 
@@ -277,6 +346,7 @@ const siteDialog = ref(false)
 const planDialog = ref(false)
 const inspDialog = ref(false)
 const summaryDrawer = reactive<any>({ visible: false, data: null })
+const billPayDialog = reactive<any>({ visible: false, billId: 0, amount: 0, paymentMethod: 'BANK_TRANSFER', referenceNo: '', remark: '' })
 
 const contractForm = reactive<any>({ customerId: null, contractName: '', monthlyAmount: 30000, totalAmount: 360000, startDate: '2026-12-01', endDate: '2027-11-30', serviceStandard: 'A级写字楼日常清洁标准' })
 const projectForm = reactive<any>({ contractId: null, projectName: '', monthlyBudget: 30000, headcount: 4 })
@@ -285,13 +355,14 @@ const planForm = reactive<any>({ projectId: null, siteId: null, planName: '', ar
 const inspForm = reactive<any>({ projectId: null, siteId: null, score: 72, passed: false, issuesFound: '', assigneeEmployeeId: null })
 
 async function load() {
-  const [cts, prjs, sts, pls, insps, rects, custs, emps]: any = await Promise.all([
+  const [cts, prjs, sts, pls, insps, rects, bls, custs, emps]: any = await Promise.all([
     http.get('/api/v1/tenant/commercial/contracts'),
     http.get('/api/v1/tenant/commercial/projects'),
     http.get('/api/v1/tenant/commercial/sites'),
     http.get('/api/v1/tenant/commercial/plans'),
     http.get('/api/v1/tenant/commercial/inspections'),
     http.get('/api/v1/tenant/commercial/rectifications'),
+    http.get('/api/v1/tenant/commercial/bills'),
     http.get('/api/v1/tenant/customers', { params: { type: 'ENTERPRISE' } }),
     http.get('/api/v1/tenant/org/employees')
   ])
@@ -301,10 +372,38 @@ async function load() {
   plans.value = pls
   inspections.value = insps
   rectifications.value = rects
+  bills.value = bls
   enterpriseCustomers.value = custs
   employees.value = emps
   if (prjs[0] && !inspForm.projectId) inspForm.projectId = prjs[0].id
   if (sts[0] && !inspForm.siteId) inspForm.siteId = sts[0].id
+}
+
+async function generateBills() {
+  const res: any = await http.post(`/api/v1/tenant/commercial/bills/generate?billMonth=${billMonth.value}`)
+  ElMessage.success(`账期 ${res.billMonth} 自动核算完成：新建 ${res.createdCount} 份，刷新 ${res.updatedCount} 份`)
+  load()
+}
+
+async function issueBill(id: number) {
+  await http.post(`/api/v1/tenant/commercial/bills/${id}/issue`)
+  ElMessage.success('账单已正式出账并发送通知')
+  load()
+}
+
+function openBillPay(row: any) {
+  billPayDialog.billId = row.id
+  billPayDialog.amount = Math.max(0, Number(row.contractRevenue) - Number(row.paidAmount || 0))
+  billPayDialog.referenceNo = 'BANK-' + Date.now()
+  billPayDialog.remark = `商业账单 ${row.billNo} 对公回款`
+  billPayDialog.visible = true
+}
+
+async function submitBillPay() {
+  await http.post(`/api/v1/tenant/commercial/bills/${billPayDialog.billId}/payments`, billPayDialog)
+  ElMessage.success('商业账单回款已入账')
+  billPayDialog.visible = false
+  load()
 }
 
 async function generateTasks() {

@@ -9,6 +9,7 @@ import com.cityclean.common.exception.BizException;
 import com.cityclean.common.exception.ErrorCode;
 import com.cityclean.common.util.GeoUtils;
 import com.cityclean.infra.audit.AuditLogService;
+import com.cityclean.infra.notification.NotificationService;
 import com.cityclean.org.entity.Employee;
 import com.cityclean.org.mapper.EmployeeMapper;
 import com.cityclean.security.context.SecurityContextHelper;
@@ -48,6 +49,7 @@ public class UnifiedTaskService {
     private final TenantRedisHelper redisHelper;
     private final ApplicationEventPublisher eventPublisher;
     private final AuditLogService auditLogService;
+    private final NotificationService notificationService;
 
     @Data
     public static class CreateTaskCmd {
@@ -210,6 +212,14 @@ public class UnifiedTaskService {
                 scheduleMapper.insert(ws);
 
                 assignedNames.add(emp.getFullName() + "[" + ta.getAssignedArea() + "]");
+                notificationService.sendToEmployee(
+                        emp.getId(),
+                        "TASK_DISPATCH",
+                        "新任务派单通知",
+                        String.format("您有新任务「%s」（%s %s-%s），负责区域：%s",
+                                task.getTitle(), task.getScheduledDate(), task.getStartTime(), task.getEndTime(), ta.getAssignedArea()),
+                        "SERVICE_TASK",
+                        taskId);
             }
 
             TaskStatus oldStatus = TaskStatus.valueOf(task.getTaskStatus());
@@ -244,6 +254,14 @@ public class UnifiedTaskService {
                                 emp.getFullName(), date, ws.getStartTime(), ws.getEndTime(), ws.getTitle()));
             }
         }
+    }
+
+    public boolean hasScheduleConflict(Long employeeId, LocalDate date, LocalTime start, LocalTime end) {
+        List<WorkSchedule> existing = scheduleMapper.selectList(new LambdaQueryWrapper<WorkSchedule>()
+                .eq(WorkSchedule::getEmployeeId, employeeId)
+                .eq(WorkSchedule::getScheduleDate, date)
+                .eq(WorkSchedule::getStatus, "ACTIVE"));
+        return existing.stream().anyMatch(ws -> ws.getStartTime().isBefore(end) && ws.getEndTime().isAfter(start));
     }
 
     @Transactional
@@ -345,6 +363,15 @@ public class UnifiedTaskService {
             attendanceMapper.insert(record);
         } else {
             attendanceMapper.updateById(record);
+        }
+
+        if (outOfRange) {
+            notificationService.sendToTenantAdmins(
+                    "ATTENDANCE",
+                    "异常 GPS 打卡待审批",
+                    String.format("任务「%s」存在超围栏打卡（距离 %.0f 米），原因：%s", task.getTitle(), distance, exceptionReason),
+                    "ATTENDANCE",
+                    record.getId());
         }
 
         // Auto-accept if still pending & advance task to IN_PROGRESS

@@ -27,6 +27,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
+import com.cityclean.resource.service.ResourceService;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
@@ -35,6 +36,7 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.YearMonth;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -54,6 +56,7 @@ public class CommercialService {
     private final ServiceTaskMapper taskMapper;
     private final AttendanceRecordMapper attendanceMapper;
     private final EmployeeMapper employeeMapper;
+    private final ResourceService resourceService;
     private final ObjectMapper objectMapper;
     private final AuditLogService auditLogService;
 
@@ -436,15 +439,19 @@ public class CommercialService {
 
         BigDecimal monthlyRevenue = contract != null && contract.getMonthlyAmount() != null
                 ? contract.getMonthlyAmount() : project.getMonthlyBudget();
-        BigDecimal estimatedMaterial = monthlyRevenue.multiply(new BigDecimal("0.08")).setScale(2, RoundingMode.HALF_UP);
-        BigDecimal grossProfit = monthlyRevenue.subtract(laborCost).subtract(estimatedMaterial);
+        YearMonth currentYm = YearMonth.now();
+        BigDecimal materialCost = resourceService.sumMaterialCostForProject(projectId, currentYm);
+        BigDecimal otherExpense = resourceService.sumOtherExpenseForProject(projectId, currentYm);
+        BigDecimal grossProfit = monthlyRevenue.subtract(laborCost).subtract(materialCost).subtract(otherExpense);
 
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("projectId", projectId);
         out.put("projectName", project.getProjectName());
         out.put("monthlyRevenue", monthlyRevenue);
         out.put("laborCost", laborCost);
-        out.put("estimatedMaterialCost", estimatedMaterial);
+        out.put("materialCost", materialCost);
+        out.put("otherExpense", otherExpense);
+        out.put("estimatedMaterialCost", materialCost);
         out.put("grossProfit", grossProfit);
         out.put("totalTasks", tasks.size());
         out.put("completedTasks", completedTasks);

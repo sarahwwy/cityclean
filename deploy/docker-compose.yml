@@ -58,7 +58,26 @@ services:
       timeout: 5s
       retries: 15
 
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    container_name: cityclean-rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-cityclean}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASS:-cityclean123}
+    ports:
+      - "${RABBITMQ_PORT:-5672}:5672"
+      - "${RABBITMQ_MGMT_PORT:-15672}:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+
 volumes:
   mysql_data:
   redis_data:
   minio_data:
+  rabbitmq_data:

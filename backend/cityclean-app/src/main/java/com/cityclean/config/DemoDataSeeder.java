@@ -44,6 +44,7 @@ import java.util.Map;
  */
 @Slf4j
 @Component
+@org.springframework.core.annotation.Order(10)
 @RequiredArgsConstructor
 public class DemoDataSeeder implements CommandLineRunner {
 
